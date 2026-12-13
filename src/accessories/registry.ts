@@ -19,6 +19,7 @@ export type AccessoryHandlerCtor = new (
 
 export const HANDLER_REGISTRY: Record<string, AccessoryHandlerCtor> = {
   LGT: LightbulbAccessory,
+  LGD: LightbulbAccessory,
   WSK: OutletAccessory,
   SWT: SwitchAccessory,
   ACB: HeaterCoolerAccessory,

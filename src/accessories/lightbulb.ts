@@ -1,20 +1,20 @@
-import type {
-  API,
-  CharacteristicValue,
-  Logger,
-  PlatformAccessory,
-  Service,
-} from 'homebridge';
+import type { API, CharacteristicValue, Logger, PlatformAccessory, Service } from 'homebridge';
 
 import type { HiotClient } from '../api/client.js';
-import type { DeviceResponse } from '../api/types.js';
+import type { BrightnessState, DeviceCommand, DeviceResponse } from '../api/types.js';
 import type { HiotAccessoryContext } from '../platform.js';
 import type { PollableHandler } from '../poller.js';
 
 const MANUFACTURER = 'Hi-oT (Hyundai Autoever)';
 
+function parseBrightnessLevel(raw: string | undefined): number | undefined {
+  return typeof raw === 'string' && /^\d+$/.test(raw) && Number.isSafeInteger(Number(raw))
+    ? Number(raw)
+    : undefined;
+}
+
 /**
- * Maps a Hi-oT LGT (lighting) device to a HomeKit Lightbulb service.
+ * Maps Hi-oT LGT (lighting) and LGD (dimming lighting) to HomeKit Lightbulb.
  *
  * Reads happen through the platform's background poller, which calls
  * {@link LightbulbAccessory.updateState} on each tick and pushes the
@@ -27,6 +27,7 @@ export class LightbulbAccessory implements PollableHandler {
   public readonly devicecd: string;
   public readonly devicetypecd: string;
   private readonly service: Service;
+  private brightnessRange?: { min: number; max: number };
 
   constructor(
     private readonly api: API,
@@ -52,6 +53,11 @@ export class LightbulbAccessory implements PollableHandler {
       this.accessory.addService(HapService.Lightbulb);
 
     this.service.getCharacteristic(Characteristic.On).onSet(this.handleOnSet.bind(this));
+    if (this.devicetypecd === 'LGD') {
+      this.service
+        .getCharacteristic(Characteristic.Brightness)
+        .onSet(this.handleBrightnessSet.bind(this));
+    }
   }
 
   private context(): HiotAccessoryContext {
@@ -71,30 +77,70 @@ export class LightbulbAccessory implements PollableHandler {
       // Empirically every LGT getdevice response carries operation[0].power.
       // A missing field signals an abnormal response; surface it as
       // "Not Responding" rather than silently coercing to off.
-      this.log.warn(`LGT poll: power field missing for devicetypecd=${ctx.devicetypecd}`);
+      this.log.warn(`Light poll: power field missing for devicetypecd=${ctx.devicetypecd}`);
       this.service.updateCharacteristic(Characteristic.On, this.notResponding());
+    } else {
+      this.service.updateCharacteristic(Characteristic.On, power === 'on');
+    }
+    if (this.devicetypecd === 'LGD') {
+      this.updateBrightness(res.brightness?.[0]);
+    }
+  }
+
+  private updateBrightness(state?: BrightnessState): void {
+    const { Brightness } = this.api.hap.Characteristic;
+    const min = parseBrightnessLevel(state?.minvalu);
+    const max = parseBrightnessLevel(state?.maxvalu);
+    const level = parseBrightnessLevel(state?.brightness);
+    if (min === undefined || max === undefined || min >= max) {
+      this.brightnessRange = undefined;
+      this.service.updateCharacteristic(Brightness, this.notResponding());
       return;
     }
-    this.service.updateCharacteristic(Characteristic.On, power === 'on');
+
+    this.brightnessRange = { min, max };
+    if (level === undefined || level < min || level > max) {
+      this.service.updateCharacteristic(Brightness, this.notResponding());
+      return;
+    }
+    this.service.updateCharacteristic(Brightness, Math.round(((level - min) * 100) / (max - min)));
   }
 
   private async handleOnSet(value: CharacteristicValue): Promise<void> {
-    const ctx = this.context();
-    const power = value ? 'on' : 'off';
+    await this.send({ resource: 'operation', attribute: 'power', value: value ? 'on' : 'off' });
+  }
 
+  private async handleBrightnessSet(value: CharacteristicValue): Promise<void> {
+    if (
+      !this.brightnessRange ||
+      typeof value !== 'number' ||
+      !Number.isInteger(value) ||
+      value < 0 ||
+      value > 100
+    ) {
+      throw this.notResponding();
+    }
+    const { min, max } = this.brightnessRange;
+    const level = min + Math.round((value * (max - min)) / 100);
+    await this.send({ resource: 'brightness', attribute: 'brightness', value: String(level) });
+  }
+
+  private async send(command: Omit<DeviceCommand, 'devicecd'>): Promise<void> {
     let result;
     try {
-      result = await this.client.exeDeviceBatch([
-        { devicecd: ctx.devicecd, resource: 'operation', attribute: 'power', value: power },
-      ]);
+      result = await this.client.exeDeviceBatch([{ devicecd: this.devicecd, ...command }]);
     } catch (err) {
-      this.log.warn(`LGT onSet failed for devicetypecd=${ctx.devicetypecd}: ${(err as Error).message}`);
+      this.log.warn(
+        `Light ${command.attribute} write failed for devicetypecd=${this.devicetypecd}: ${(err as Error).message}`,
+      );
       throw this.notResponding();
     }
 
     const fail = result.device?.[0]?.fail ?? 0;
     if (fail > 0) {
-      this.log.warn(`LGT onSet reported fail=${fail} for devicetypecd=${ctx.devicetypecd}`);
+      this.log.warn(
+        `Light ${command.attribute} write reported fail=${fail} for devicetypecd=${this.devicetypecd}`,
+      );
       throw this.notResponding();
     }
   }

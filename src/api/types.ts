@@ -74,6 +74,12 @@ export interface OperationState {
   valuenm?: string;
 }
 
+export interface BrightnessState {
+  brightness?: string;
+  minvalu?: string;
+  maxvalu?: string;
+}
+
 export interface ValveState {
   lock?: string;
 }
@@ -90,6 +96,7 @@ export interface DeviceStateDetail {
 }
 
 export interface DeviceResponse {
+  brightness?: BrightnessState[];
   temperature?: TemperatureState[];
   operation?: OperationState[];
   valve?: ValveState[];

@@ -11,6 +11,7 @@ const ServiceId = {
 
 const CharId = {
   On: { UUID: 'Characteristic.On' },
+  Brightness: { UUID: 'Characteristic.Brightness' },
   Manufacturer: { UUID: 'Characteristic.Manufacturer' },
   Model: { UUID: 'Characteristic.Model' },
   SerialNumber: { UUID: 'Characteristic.SerialNumber' },
@@ -142,10 +143,10 @@ const CONTEXT = {
   spacenm: 'space-test',
 };
 
-function setup() {
+function setup(devicetypecd = 'LGT') {
   const api = makeApi();
   const log = makeLog();
-  const accessory = makeAccessory({ ...CONTEXT });
+  const accessory = makeAccessory({ ...CONTEXT, devicetypecd });
   const client = makeClient();
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const handler = new LightbulbAccessory(api as any, log as any, accessory as any, client as any);
@@ -164,6 +165,7 @@ describe('LightbulbAccessory', () => {
     expect(svc).toBeDefined();
     expect(on.onGet).not.toHaveBeenCalled();
     expect(on.onSet).toHaveBeenCalledTimes(1);
+    expect(svc.chars.has(CharId.Brightness)).toBe(false);
   });
 
   it('exposes devicecd for the poller', () => {
@@ -272,5 +274,43 @@ describe('LightbulbAccessory', () => {
     const visible = log.info.mock.calls.flat().map(String).join(' ');
     expect(visible).not.toContain('LGT_TEST_001');
     expect(visible).not.toContain('living-test');
+  });
+});
+
+describe('LGD brightness', () => {
+  it('reports the device step as a HomeKit percentage', () => {
+    const { handler, svc } = setup('LGD');
+    handler.updateState({
+      operation: [{ power: 'on' }],
+      brightness: [{ brightness: '2', minvalu: '0', maxvalu: '7' }],
+    });
+    expect(svc.updateCharacteristic).toHaveBeenCalledWith(CharId.On, true);
+    expect(svc.updateCharacteristic).toHaveBeenCalledWith(CharId.Brightness, 29);
+  });
+
+  it('maps a percentage onto the device range in a brightness-only command', async () => {
+    const { handler, svc, client } = setup('LGD');
+    handler.updateState({
+      operation: [{ power: 'on' }],
+      brightness: [{ brightness: '2', minvalu: '1', maxvalu: '7' }],
+    });
+    client.exeDeviceBatch.mockResolvedValue({ device: [{ all: 1, success: 1, fail: 0 }] });
+    await svc.chars.get(CharId.Brightness)!.setHandler!(50);
+    expect(client.exeDeviceBatch).toHaveBeenCalledWith([
+      { devicecd: CONTEXT.devicecd, resource: 'brightness', attribute: 'brightness', value: '4' },
+    ]);
+  });
+
+  it('blocks writes when no valid brightness range was reported', async () => {
+    const { handler, svc, client } = setup('LGD');
+    handler.updateState({
+      operation: [{ power: 'off' }],
+      brightness: [{ brightness: '0', minvalu: '', maxvalu: '7' }],
+    });
+    await expect(svc.chars.get(CharId.Brightness)!.setHandler!(40)).rejects.toBeInstanceOf(
+      FakeHapStatusError,
+    );
+    expect(client.exeDeviceBatch).not.toHaveBeenCalled();
+    expect(svc.updateCharacteristic).toHaveBeenCalledWith(CharId.On, false);
   });
 });

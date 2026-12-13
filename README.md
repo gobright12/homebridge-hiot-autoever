@@ -29,15 +29,16 @@
 
 [`src/accessories/`](./src/accessories/) 기준 — Hi-oT 앱이 노출하는 것 중 현재 미러링된 동작만 표기.
 
-| 코드  | Hi-oT 명칭     | HomeKit 서비스 | 지원 동작                                                       |
-| ----- | -------------- | -------------- | --------------------------------------------------------------- |
-| `LGT` | 조명           | Lightbulb      | 켜기/끄기 (디밍·색온도 미지원)                                  |
-| `WSK` | 콘센트         | Outlet         | 켜기/끄기                                                       |
-| `SWT` | 스위치         | Switch         | 켜기/끄기 (현관 일괄소등 스위치 포함 — 켜고/끄기 양방향 트리거) |
-| `ACB` | 에어컨         | HeaterCooler   | 켜기/끄기, 현재온도 표시, 냉방 목표온도 18~30 °C (1 °C 단위)    |
-| `VNT` | 환기           | Fan v2         | 켜기/끄기 (팬속도 미지원)                                       |
-| `HTR` | 난방           | Thermostat     | 난방/끄기, 현재온도 표시, 목표온도 15~30 °C (1 °C 단위)         |
-| `GDK` | 가스밸브       | LockMechanism  | 잠금 상태 **읽기 전용** — 안전상 HomeKit에서 unlock 불가        |
+| 코드  | Hi-oT 명칭      | HomeKit 서비스 | 지원 동작                                                                |
+| ----- | --------------- | -------------- | ------------------------------------------------------------------------ |
+| `LGT` | 조명            | Lightbulb      | 켜기/끄기 (디밍·색온도 미지원)                                           |
+| `LGD` | 디밍 조명       | Lightbulb      | 켜기/끄기 및 기기가 보고하는 밝기 단계 조절                              |
+| `WSK` | 콘센트          | Outlet         | 켜기/끄기                                                                |
+| `SWT` | 스위치          | Switch         | 켜기/끄기 (현관 일괄소등 스위치 포함 — 켜고/끄기 양방향 트리거)          |
+| `ACB` | 에어컨          | HeaterCooler   | 켜기/끄기, 현재온도 표시, 냉방 목표온도 18~30 °C (1 °C 단위)             |
+| `VNT` | 환기            | Fan v2         | 켜기/끄기 (팬속도 미지원)                                                |
+| `HTR` | 난방            | Thermostat     | 난방/끄기, 현재온도 표시, 목표온도 15~30 °C (1 °C 단위)                  |
+| `GDK` | 가스밸브        | LockMechanism  | 잠금 상태 **읽기 전용** — 안전상 HomeKit에서 unlock 불가                 |
 | `ELV` | 엘리베이터 호출 | Switch         | 호출 (ON 시 엘리베이터 호출, 60초 후 자동 OFF; 앱의 "호출 중" 상태 미러) |
 
 > **가스밸브 unlock이 안 되는 이유**: Hi-oT 앱과 백엔드가 모바일에서의 가스밸브 open을 거부합니다(`lock='on'` set 요청 차단). 본 플러그인도 같은 안전 정책을 따라 HomeKit unlock 버튼을 비활성화합니다. 가스밸브를 열려면 주방 벽패드나 수동 레버를 사용하세요.
@@ -48,14 +49,14 @@
 
 ## Hi-oT 앱 vs HomeKit으로 옮기면
 
-| 항목              | Hi-oT 앱                  | 본 플러그인 + HomeKit                         |
-| ----------------- | ------------------------- | --------------------------------------------- |
-| 음성 제어         | ❌                         | ✅ Siri (한국어 가능)                          |
-| 자동화 트리거     | 시간·간단 조건만           | ✅ 위치·일출/일몰·센서·다른 액세서리 상태 조합 |
-| 위젯·잠금화면     | ❌                         | ✅ iOS 위젯, 컨트롤센터, Apple Watch          |
-| 가족 공유         | 계정 단위 공유             | ✅ HomeKit "사용자 초대"로 권한 분리          |
-| 외출 시 원격 제어 | ✅                         | ✅ (Apple TV/iPad/HomePod 허브 필요)          |
-| 가스밸브 열기     | ❌ (앱·백엔드 차단)        | ❌ (동일 정책 — 안전상 의도된 동작)           |
+| 항목              | Hi-oT 앱            | 본 플러그인 + HomeKit                          |
+| ----------------- | ------------------- | ---------------------------------------------- |
+| 음성 제어         | ❌                  | ✅ Siri (한국어 가능)                          |
+| 자동화 트리거     | 시간·간단 조건만    | ✅ 위치·일출/일몰·센서·다른 액세서리 상태 조합 |
+| 위젯·잠금화면     | ❌                  | ✅ iOS 위젯, 컨트롤센터, Apple Watch           |
+| 가족 공유         | 계정 단위 공유      | ✅ HomeKit "사용자 초대"로 권한 분리           |
+| 외출 시 원격 제어 | ✅                  | ✅ (Apple TV/iPad/HomePod 허브 필요)           |
+| 가스밸브 열기     | ❌ (앱·백엔드 차단) | ❌ (동일 정책 — 안전상 의도된 동작)            |
 
 ## 호환 환경
 
@@ -111,13 +112,13 @@ npm install -g homebridge-hiot-autoever
 
 ### 고급 옵션
 
-| 키                      | 기본값                                | 설명                                                                                                              |
-| ----------------------- | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `pollingIntervalMs`     | `900000` (15분)                       | 기기 목록 1회 요청으로 조명·콘센트·일괄소등·가스밸브의 상태를 갱신하는 주기. 최소 5000ms. |
-| `detailPollingIntervalMs` | `7200000` (2시간)                   | 난방·에어컨·환기 기기의 상태(켜짐/꺼짐, 온도·풍량)를 기기별로 읽는 주기. 최소 5000ms. 주기마다 요청은 해당 기기 수만큼 나갑니다. 플러그인 시작 시와 HomeKit에서 조작한 뒤 약 8초, 30초 시점에도 읽습니다. |
-| `debugLogging`          | `false`                               | 디바이스 목록·HTTP 상세 등 verbose 로그. 자동 redact는 아직 구현 전이므로, 켤 때는 로그에 토큰·세션이 노출될 수 있음을 유의하세요(아래 보안 섹션 참고). |
-| `baseUrl`               | `https://home.hiot.autoever.com:8443` | Hi-oT 엔드포인트가 바뀐 경우에만 수정. 평상시 기본값 유지.                                                        |
-| `pushRegistrationToken` | (없음)                                | APNs/FCM 토큰. 일부 단지에서 앱 fingerprint 검증을 통과하기 위해 필요. 일반 사용자는 비워두세요.                  |
+| 키                        | 기본값                                | 설명                                                                                                                                                                                                      |
+| ------------------------- | ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pollingIntervalMs`       | `900000` (15분)                       | 기기 목록 1회 요청으로 조명·콘센트·일괄소등·가스밸브의 상태를 갱신하는 주기. 최소 5000ms.                                                                                                                 |
+| `detailPollingIntervalMs` | `7200000` (2시간)                     | 난방·에어컨·환기 기기의 상태(켜짐/꺼짐, 온도·풍량)를 기기별로 읽는 주기. 최소 5000ms. 주기마다 요청은 해당 기기 수만큼 나갑니다. 플러그인 시작 시와 HomeKit에서 조작한 뒤 약 8초, 30초 시점에도 읽습니다. |
+| `debugLogging`            | `false`                               | 디바이스 목록·HTTP 상세 등 verbose 로그. 자동 redact는 아직 구현 전이므로, 켤 때는 로그에 토큰·세션이 노출될 수 있음을 유의하세요(아래 보안 섹션 참고).                                                   |
+| `baseUrl`                 | `https://home.hiot.autoever.com:8443` | Hi-oT 엔드포인트가 바뀐 경우에만 수정. 평상시 기본값 유지.                                                                                                                                                |
+| `pushRegistrationToken`   | (없음)                                | APNs/FCM 토큰. 일부 단지에서 앱 fingerprint 검증을 통과하기 위해 필요. 일반 사용자는 비워두세요.                                                                                                          |
 
 전체 스키마는 [`config.schema.json`](./config.schema.json) 참조.
 
@@ -174,16 +175,17 @@ A Homebridge plugin that exposes **Hi-oT (Hyundai Autoever) KOCOM wallpad** devi
 
 ### Supported devices
 
-| Code  | Hi-oT type     | HomeKit service | Capabilities                                                  |
-| ----- | -------------- | --------------- | ------------------------------------------------------------- |
-| `LGT` | Light          | Lightbulb       | on/off (no dim)                                               |
-| `WSK` | Outlet         | Outlet          | on/off                                                        |
-| `SWT` | Switch         | Switch          | on/off                                                        |
-| `ACB` | Air conditioner| HeaterCooler    | on/off, current temp, cooling target 18–30 °C (1 °C step)     |
-| `VNT` | Ventilation    | Fan v2          | on/off (no fan speed)                                         |
-| `HTR` | Heating        | Thermostat      | heat/off, current temp, target 15–30 °C (1 °C step)           |
-| `GDK` | Gas valve      | LockMechanism   | read-only lock state — unlock blocked for safety              |
-| `ELV` | Elevator call  | Switch          | call (ON triggers the call, auto-OFF after 60 s)              |
+| Code  | Hi-oT type      | HomeKit service | Capabilities                                                |
+| ----- | --------------- | --------------- | ----------------------------------------------------------- |
+| `LGT` | Light           | Lightbulb       | on/off (no dim)                                             |
+| `LGD` | Dimmable light  | Lightbulb       | on/off and brightness using the device-reported level range |
+| `WSK` | Outlet          | Outlet          | on/off                                                      |
+| `SWT` | Switch          | Switch          | on/off                                                      |
+| `ACB` | Air conditioner | HeaterCooler    | on/off, current temp, cooling target 18–30 °C (1 °C step)   |
+| `VNT` | Ventilation     | Fan v2          | on/off (no fan speed)                                       |
+| `HTR` | Heating         | Thermostat      | heat/off, current temp, target 15–30 °C (1 °C step)         |
+| `GDK` | Gas valve       | LockMechanism   | read-only lock state — unlock blocked for safety            |
+| `ELV` | Elevator call   | Switch          | call (ON triggers the call, auto-OFF after 60 s)            |
 
 ### Install
 

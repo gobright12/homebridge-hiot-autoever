@@ -14,6 +14,10 @@ describe('HANDLER_REGISTRY', () => {
     expect(HANDLER_REGISTRY.LGT).toBe(LightbulbAccessory);
   });
 
+  it('maps LGD to LightbulbAccessory ctor', () => {
+    expect(HANDLER_REGISTRY.LGD).toBe(LightbulbAccessory);
+  });
+
   it('maps WSK to OutletAccessory ctor', () => {
     expect(HANDLER_REGISTRY.WSK).toBe(OutletAccessory);
   });
